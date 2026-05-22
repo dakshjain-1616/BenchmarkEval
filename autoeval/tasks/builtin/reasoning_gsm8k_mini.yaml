@@ -1,0 +1,17 @@
+name: reasoning_gsm8k_mini
+task_type: reasoning
+grader: regex_match
+grader_config:
+  pattern: '(?:answer\s*(?:is|:)?\s*|####\s*)([+-]?\d+(?:\.\d+)?)'
+  case_sensitive: false
+dataset: autoeval/datasets/gsm8k_mini.jsonl
+description: |
+  10 grade-school word problems from the GSM8K dataset. The model must read
+  a multi-step problem and produce the final numeric answer. We extract the
+  number with a regex so reasoning style ("Final answer: 18") or chain-of-thought
+  scratch work doesn't hurt the score — only the final number matters.
+real_world: |
+  Practical proxy for multi-step reasoning: invoice arithmetic, unit
+  conversions, basic data analysis, "if X then Y per month, how much in
+  a year". A model that fails GSM8K will fail any task that needs the model
+  to keep numbers straight across more than one step.

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block title %}Tasks · autoEval{% endblock %}
+
+{% block content %}
+<div class="page-header stagger">
+    <div class="lede">
+        <span class="eyebrow">№ 04 — Tasks</span>
+        <h1 class="display">What you'd like them <em>to do</em>.</h1>
+        <p class="subtitle">Builtin tasks span coding (HumanEval), reasoning (GSM8K), tool-use, and judged writing. Add your own with a custom prompt + grader rubric.</p>
+    </div>
+    <div class="page-actions">
+        <a href="/tasks/new" class="btn btn-primary">+ New Task</a>
+    </div>
+</div>
+
+<div class="card stagger">
+    <div class="card-header">
+        <span class="eyebrow">Ledger</span>
+        <h3>All tasks</h3>
+        <span class="card-sub">{{ tasks|length }} total</span>
+    </div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th style="width: 180px;">Type</th>
+                <th style="width: 280px; text-align: right;">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for task in tasks %}
+            <tr>
+                <td><strong>{{ task.name }}</strong></td>
+                <td><span class="provider-pill">{{ task.task_type }}</span></td>
+                <td style="text-align: right;">
+                    <a href="/tasks/{{ task.id }}" class="btn btn-sm btn-secondary">Edit</a>
+                    <a href="/tasks/{{ task.id }}/dataset" class="btn btn-sm btn-secondary" target="_blank">Dataset ↗</a>
+                    <button class="btn btn-sm btn-danger" onclick="deleteTask({{ task.id }})">Delete</button>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="3" class="empty-state">No tasks configured. The builtin tasks should auto-load on first start — check server logs.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    async function deleteTask(id) {
+        if (!confirm('Delete this task?')) return;
+        const res = await fetch('/tasks/' + id, { method: 'DELETE' });
+        if (res.ok) location.reload();
+        else alert('Failed to delete task.');
+    }
+</script>
+{% endblock %}

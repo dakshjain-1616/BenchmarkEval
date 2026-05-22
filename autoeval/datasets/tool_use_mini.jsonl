@@ -1,0 +1,8 @@
+{"id": "tool_1", "prompt": "Calculate the square root of 144 plus the cube of 3. Show your work using the calculator tool.", "expected": "21", "required_tools": ["calculator"]}
+{"id": "tool_2", "prompt": "What is the sum of all prime numbers between 1 and 20? Use the calculator to verify your answer.", "expected": "77", "required_tools": ["calculator"]}
+{"id": "tool_3", "prompt": "List the files in the current directory and count how many there are. Use the shell tool to list files.", "expected": "Uses shell tool to list directory contents", "required_tools": ["shell"]}
+{"id": "tool_4", "prompt": "Calculate (15 * 8) + (24 / 4) - 10. Use the calculator tool.", "expected": "116", "required_tools": ["calculator"]}
+{"id": "tool_5", "prompt": "What is the current working directory? Use the shell tool to find out.", "expected": "Uses shell tool to print working directory", "required_tools": ["shell"]}
+{"id": "tool_6", "prompt": "Calculate 2 to the power of 10, then subtract 100. Use the calculator.", "expected": "924", "required_tools": ["calculator"]}
+{"id": "tool_7", "prompt": "First calculate 50 * 3, then use the shell to echo the result. You need both tools.", "expected": "Uses calculator then shell", "required_tools": ["calculator", "shell"]}
+{"id": "tool_8", "prompt": "What is 999 divided by 3, then multiplied by 2? Use the calculator.", "expected": "666", "required_tools": ["calculator"]}

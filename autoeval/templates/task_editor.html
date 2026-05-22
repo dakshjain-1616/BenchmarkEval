@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block title %}{{ 'Edit' if task else 'New' }} Task · autoEval{% endblock %}
+
+{% block content %}
+<div class="page-header stagger">
+    <div class="lede">
+        <span class="eyebrow">№ 04.{{ '%02d' | format(task.id) if task else 'new' }}</span>
+        <h1 class="display">{{ 'Edit task' if task else 'A new task' }}</h1>
+        <p class="subtitle">A task is a prompt template + a dataset + a grader. The grader decides what counts as correct.</p>
+    </div>
+    <div class="page-actions">
+        <a href="/tasks" class="btn btn-secondary">← Tasks</a>
+    </div>
+</div>
+
+<form method="post" action="{{ '/tasks/' + task.id|string if task else '/tasks' }}" class="stagger">
+    <div class="card">
+        <div class="card-header">
+            <span class="eyebrow">Identity</span>
+            <h3>Name &amp; type</h3>
+        </div>
+        <div class="card-body">
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="name">Task name</label>
+                    <input type="text" id="name" name="name" required
+                           value="{{ task.name if task else '' }}"
+                           placeholder="e.g. coding_humaneval">
+                </div>
+                <div class="form-group">
+                    <label for="task_type">Task type</label>
+                    <select id="task_type" name="task_type" required>
+                        <option value="coding" {{ 'selected' if task and task.task_type == 'coding' else '' }}>Coding</option>
+                        <option value="reasoning" {{ 'selected' if task and task.task_type == 'reasoning' else '' }}>Reasoning</option>
+                        <option value="writing" {{ 'selected' if task and task.task_type == 'writing' else '' }}>Writing</option>
+                        <option value="tool_use" {{ 'selected' if task and task.task_type == 'tool_use' else '' }}>Tool use</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <span class="eyebrow">Configuration</span>
+            <h3>YAML</h3>
+            <span class="card-sub">grader, dataset, sampling</span>
+        </div>
+        <div class="card-body">
+            <div class="form-group">
+                <textarea id="config_yaml" name="config_yaml" rows="22"
+                          placeholder="grader: exact_match&#10;grader_config:&#10;  case_sensitive: false&#10;dataset: path/to/dataset.jsonl">{{ task.config_yaml if task else '' }}</textarea>
+                <div class="help">Define grader, grader_config, dataset path, and other settings.</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="form-actions" style="margin-top: 28px;">
+        <button type="submit" class="btn btn-primary">{{ 'Update task' if task else 'Create task' }}</button>
+        <a href="/tasks" class="btn btn-secondary">Cancel</a>
+    </div>
+</form>
+
+<div class="card stagger" style="margin-top: 28px;">
+    <div class="card-header">
+        <span class="eyebrow">Reference</span>
+        <h3>Configuration cheatsheet</h3>
+    </div>
+    <div class="card-body" style="background: var(--ink); color: #ECE6D5; padding: 22px 28px;">
+<pre style="margin:0; font-family:'IBM Plex Mono', monospace; font-size:13px; line-height:1.7;"><span style="color:#C7B98B"># grader: one of exact_match, regex_match, code_exec, llm_judge, tool_trace</span>
+grader: exact_match
+grader_config:
+  case_sensitive: false
+
+<span style="color:#C7B98B"># for code_exec:</span>
+<span style="color:#B8D3A0">test_code:</span> |
+  def test_solution():
+    assert solution() == expected
+
+<span style="color:#C7B98B"># for llm_judge:</span>
+<span style="color:#B8D3A0">rubric:</span> Evaluate clarity and accuracy on a 0-1 scale.
+
+<span style="color:#C7B98B"># for tool_trace:</span>
+<span style="color:#B8D3A0">required_tools:</span> [calculator, shell]
+
+dataset: datasets/my_task.jsonl
+tools: [calculator, shell]  <span style="color:#C7B98B"># for tool_use tasks</span></pre>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,22 @@
+name: writing_judge
+task_type: writing
+grader: llm_judge
+grader_config:
+  judge_model: gpt-4o-mini
+  judge_provider: openai
+  rubric: |
+    Score this writing sample from 0.0 to 1.0 on three axes (equal weight):
+      • Clarity & coherence — does it actually answer the prompt, in order?
+      • Style & grammar — natural sentence flow, no awkward phrasing, correct grammar.
+      • Specificity & engagement — concrete details, voice, avoids generic AI filler.
+    Return only:  SCORE: <number 0.0-1.0>  followed by one sentence of justification.
+dataset: autoeval/datasets/writing_prompts_mini.jsonl
+description: |
+  10 open-ended writing prompts (product descriptions, explanations, short
+  narratives). A judge model (default: gpt-4o-mini) scores each response
+  against a rubric for clarity, style, and specificity.
+real_world: |
+  Captures the soft skills models need for marketing copy, internal docs,
+  email drafts, and content explanations. Heads-up: the judge introduces
+  bias toward its own model family — read scores comparatively, not absolutely.
+  Requires an OpenAI key for the default judge.

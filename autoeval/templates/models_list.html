@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+
+{% block title %}Models · autoEval{% endblock %}
+
+{% block content %}
+<div class="page-header stagger">
+    <div class="lede">
+        <span class="eyebrow">№ 03 — Models</span>
+        <h1 class="display">Your <em style="font-variation-settings:'opsz' 96, 'SOFT' 100, 'WONK' 1;">cast</em> of models.</h1>
+        <p class="subtitle">Add as many as you'd like. Each run can pull any subset to benchmark in parallel. API keys are read from <code>.env</code>; missing keys produce a clear error rather than silent failure.</p>
+    </div>
+</div>
+
+<div class="card stagger">
+    <div class="card-header">
+        <span class="eyebrow">Step · 01</span>
+        <h3>Add a model</h3>
+        <span class="card-sub">three fields, then save</span>
+    </div>
+    <div class="card-body">
+        <form id="add-model-form" class="inline-form" onsubmit="return addModel(event)">
+            <div class="form-group">
+                <label for="add-provider">Provider</label>
+                <select id="add-provider" name="provider" required onchange="onProviderChange()">
+                    <option value="">— select —</option>
+                    <option value="anthropic">Anthropic</option>
+                    <option value="openai">OpenAI</option>
+                    <option value="google">Google Gemini</option>
+                    <option value="openrouter">OpenRouter</option>
+                    <option value="ollama">Ollama (local)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="add-model-id">Model</label>
+                <select id="add-model-id" name="api_model_id" required onchange="onModelChange()" disabled>
+                    <option value="">— pick provider first —</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="add-name">Display name</label>
+                <input type="text" id="add-name" name="name" required placeholder="auto-fills, but editable" />
+            </div>
+            <div class="form-actions inline">
+                <button type="submit" class="btn btn-primary">+ Add</button>
+            </div>
+        </form>
+        <div id="add-status" class="help" aria-live="polite" style="margin-top: 12px; min-height: 16px;"></div>
+    </div>
+</div>
+
+<div class="card stagger">
+    <div class="card-header">
+        <span class="eyebrow">Ledger</span>
+        <h3>Configured models</h3>
+        <span class="card-sub" id="models-count">{{ models|length }} total</span>
+    </div>
+    <table class="data-table" id="models-table">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Provider</th>
+                <th>API model ID</th>
+                <th style="width: 130px;">Status</th>
+                <th style="width: 120px; text-align: right;">Actions</th>
+            </tr>
+        </thead>
+        <tbody id="models-tbody">
+            {% for model in models %}
+            <tr data-model-id="{{ model.id }}">
+                <td><strong>{{ model.name }}</strong></td>
+                <td><span class="provider-pill {{ model.provider }}">{{ model.provider }}</span></td>
+                <td><code>{{ model.api_model_id }}</code></td>
+                <td>
+                    <span class="status-badge {{ 'enabled' if model.enabled else 'disabled' }}">
+                        {{ 'Enabled' if model.enabled else 'Disabled' }}
+                    </span>
+                </td>
+                <td style="text-align: right;">
+                    <button class="btn btn-sm btn-danger" onclick="deleteModel({{ model.id }})">Delete</button>
+                </td>
+            </tr>
+            {% endfor %}
+            {% if not models %}
+            <tr id="models-empty-row">
+                <td colspan="5" class="empty-state">No models yet — add one above.</td>
+            </tr>
+            {% endif %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    let CATALOG = {};
+
+    async function loadCatalog() {
+        try {
+            const res = await fetch('/api/model-catalog');
+            if (res.ok) CATALOG = await res.json();
+        } catch (e) { /* leave empty; custom entries still work */ }
+    }
+
+    function onProviderChange() {
+        const provider = document.getElementById('add-provider').value;
+        const modelSelect = document.getElementById('add-model-id');
+        modelSelect.innerHTML = '';
+        if (!provider) {
+            modelSelect.disabled = true;
+            modelSelect.innerHTML = '<option value="">— pick provider first —</option>';
+            return;
+        }
+        const models = CATALOG[provider] || [];
+        modelSelect.disabled = false;
+        modelSelect.innerHTML =
+            '<option value="">— select model —</option>' +
+            models.map(m => `<option value="${m}">${m}</option>`).join('') +
+            '<option value="__custom__">+ Custom model id…</option>';
+    }
+
+    function onModelChange() {
+        const modelSelect = document.getElementById('add-model-id');
+        const nameInput = document.getElementById('add-name');
+        const value = modelSelect.value;
+        if (value === '__custom__') {
+            const custom = prompt('Enter custom model id (provider-specific identifier):');
+            if (custom) {
+                const opt = document.createElement('option');
+                opt.value = custom;
+                opt.textContent = custom + ' (custom)';
+                modelSelect.insertBefore(opt, modelSelect.querySelector('option[value="__custom__"]'));
+                modelSelect.value = custom;
+                if (!nameInput.value) nameInput.value = custom;
+            } else {
+                modelSelect.value = '';
+            }
+            return;
+        }
+        if (value && !nameInput.value) nameInput.value = value;
+    }
+
+    async function addModel(event) {
+        event.preventDefault();
+        const provider = document.getElementById('add-provider').value;
+        const apiModelId = document.getElementById('add-model-id').value;
+        const name = document.getElementById('add-name').value.trim();
+        const status = document.getElementById('add-status');
+
+        if (!provider || !apiModelId || !name || apiModelId === '__custom__') {
+            status.textContent = '↳ Fill in all three fields first.';
+            status.style.color = 'var(--accent)';
+            return false;
+        }
+
+        const form = new FormData();
+        form.append('provider', provider);
+        form.append('api_model_id', apiModelId);
+        form.append('name', name);
+
+        status.style.color = 'var(--ink-3)';
+        status.textContent = '↳ Saving…';
+        const res = await fetch('/models', { method: 'POST', body: form });
+        if (!res.ok) {
+            status.style.color = 'var(--accent)';
+            status.textContent = '↳ Failed (' + res.status + ').';
+            return false;
+        }
+        const data = await res.json();
+        appendModelRow(data.model);
+        document.getElementById('add-model-id').value = '';
+        document.getElementById('add-name').value = '';
+        status.style.color = 'var(--green)';
+        status.textContent = '↳ Added ' + data.model.name + '. Add another?';
+        return false;
+    }
+
+    function appendModelRow(model) {
+        const empty = document.getElementById('models-empty-row');
+        if (empty) empty.remove();
+        const tbody = document.getElementById('models-tbody');
+        const tr = document.createElement('tr');
+        tr.dataset.modelId = model.id;
+        tr.innerHTML = `
+            <td><strong>${escapeHtml(model.name)}</strong></td>
+            <td><span class="provider-pill ${model.provider}">${model.provider}</span></td>
+            <td><code>${escapeHtml(model.api_model_id)}</code></td>
+            <td><span class="status-badge ${model.enabled ? 'enabled' : 'disabled'}">${model.enabled ? 'Enabled' : 'Disabled'}</span></td>
+            <td style="text-align: right;"><button class="btn btn-sm btn-danger" onclick="deleteModel(${model.id})">Delete</button></td>
+        `;
+        tbody.appendChild(tr);
+        updateCount();
+    }
+
+    function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function updateCount() {
+        const n = document.querySelectorAll('#models-tbody tr[data-model-id]').length;
+        document.getElementById('models-count').textContent = n + ' total';
+    }
+
+    async function deleteModel(id) {
+        if (!confirm('Delete this model?')) return;
+        const res = await fetch('/models/' + id, { method: 'DELETE' });
+        if (res.ok) {
+            const row = document.querySelector(`tr[data-model-id="${id}"]`);
+            if (row) row.remove();
+            updateCount();
+            const tbody = document.getElementById('models-tbody');
+            if (!tbody.querySelector('tr[data-model-id]')) {
+                tbody.innerHTML = '<tr id="models-empty-row"><td colspan="5" class="empty-state">No models yet — add one above.</td></tr>';
+            }
+        } else {
+            alert('Failed to delete model.');
+        }
+    }
+
+    loadCatalog();
+</script>
+{% endblock %}

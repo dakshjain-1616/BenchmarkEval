@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block title %}Run {{ run.id }} · autoEval{% endblock %}
+
+{% block content %}
+<div class="page-header stagger">
+    <div class="lede">
+        <span class="eyebrow">Run № {{ '%04d' | format(run.id) }}</span>
+        <h1 class="display">{{ run.name }}</h1>
+        <p class="subtitle mono" style="font-family:'IBM Plex Mono', monospace; font-size:13px; letter-spacing:0.04em;">
+            {{ run.created_at.strftime('%Y-%m-%d · %H:%M:%S') if run.created_at else '—' }}
+            {% if run.completed_at %} <span class="dash">→</span> {{ run.completed_at.strftime('%H:%M:%S') }}{% endif %}
+        </p>
+    </div>
+    <div class="page-actions" style="align-items: center; display:flex; gap:14px;">
+        <span class="status-badge status-{{ run.status }}">{{ run.status }}</span>
+        {% if run.status == 'completed' %}
+        <a href="/runs/{{ run.id }}/report.html" class="btn btn-primary" target="_blank">Open Report ↗</a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card stagger"
+     hx-ext="sse"
+     sse-connect="/runs/{{ run.id }}/stream"
+     sse-swap="message">
+    <div class="card-header">
+        <span class="eyebrow">Live</span>
+        <h3>Streaming results</h3>
+        <span class="card-sub" id="progress-text">Waiting to start…</span>
+    </div>
+    <div class="card-body">
+        <div class="live-log" id="log-entries"></div>
+    </div>
+</div>
+
+<div class="card stagger">
+    <div class="card-header">
+        <span class="eyebrow">Manifest</span>
+        <h3>Run details</h3>
+    </div>
+    <div class="card-body">
+        <dl style="display:grid; grid-template-columns: 160px 1fr; gap: 10px 24px; font-size: 14px;">
+            <dt class="muted mono tiny" style="text-transform:uppercase; letter-spacing:0.12em;">Run ID</dt>
+            <dd style="margin:0;"><code>#{{ run.id }}</code></dd>
+            <dt class="muted mono tiny" style="text-transform:uppercase; letter-spacing:0.12em;">Tasks</dt>
+            <dd style="margin:0;">{{ run.config.task_ids | join(', ') if run.config.task_ids else '—' }}</dd>
+            <dt class="muted mono tiny" style="text-transform:uppercase; letter-spacing:0.12em;">Models</dt>
+            <dd style="margin:0;">{{ run.config.model_ids | join(', ') if run.config.model_ids else '—' }}</dd>
+            <dt class="muted mono tiny" style="text-transform:uppercase; letter-spacing:0.12em;">Temperature</dt>
+            <dd style="margin:0;" class="mono">{{ run.config.temperature if run.config.temperature is defined else '0.7' }}</dd>
+            {% if run.config.sample_limit %}
+            <dt class="muted mono tiny" style="text-transform:uppercase; letter-spacing:0.12em;">Sample limit</dt>
+            <dd style="margin:0;" class="mono">{{ run.config.sample_limit }}</dd>
+            {% endif %}
+        </dl>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    document.body.addEventListener('htmx:sseMessage', function(evt) {
+        try { handleEvent(JSON.parse(evt.detail.data)); }
+        catch (e) { console.error('SSE parse:', e); }
+    });
+
+    function handleEvent(data) {
+        const log = document.getElementById('log-entries');
+        const progressText = document.getElementById('progress-text');
+
+        if (data.type === 'result') {
+            const ok = data.score >= 0.5;
+            const line = document.createElement('div');
+            line.innerHTML = `<span class="${ok ? 'ok' : 'err'}">${ok ? '✓' : '✗'}</span> `
+                + `<span class="info">${data.task_id}</span>/<span class="info">${data.sample_id}</span> `
+                + `· <span>${data.model_id}</span> `
+                + `<span class="${ok ? 'ok' : 'err'}" style="float:right;">${(data.score * 100).toFixed(0)}%</span>`;
+            log.appendChild(line);
+            log.scrollTop = log.scrollHeight;
+        } else if (data.type === 'info') {
+            progressText.textContent = data.message;
+        } else if (data.type === 'done') {
+            progressText.textContent = `Completed · ${data.total || ''} jobs`;
+            setTimeout(() => location.reload(), 1200);
+        } else if (data.type === 'error') {
+            progressText.textContent = 'Error: ' + data.message;
+        }
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>autoEval Report - {{ run.name }}</title>
+    <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <style>
+        :root {
+            --bg-warm: #FAFAF7;
+            --ink: #1A1A1A;
+            --accent: #3D5A80;
+            --success: #5B8C5A;
+            --warn: #E07A5F;
+            --border: #E5E5E0;
+            --card-bg: #FFFFFF;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--bg-warm);
+            color: var(--ink);
+            line-height: 1.6;
+            font-size: 14px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 40px 24px;
+        }
+
+        /* Header */
+        .header {
+            margin-bottom: 40px;
+            padding-bottom: 24px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .header h1 {
+            font-size: 40px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            letter-spacing: -0.02em;
+        }
+
+        .header-meta {
+            color: #666;
+            font-size: 14px;
+        }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 40px;
+        }
+
+        .stat-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+        }
+
+        .stat-label {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #666;
+            margin-bottom: 4px;
+        }
+
+        .stat-value {
+            font-size: 28px;
+            font-weight: 600;
+            color: var(--ink);
+        }
+
+        .stat-value.accent { color: var(--accent); }
+        .stat-value.success { color: var(--success); }
+        .stat-value.warn { color: var(--warn); }
+
+        /* Model Badges */
+        .model-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 40px;
+        }
+
+        .model-badge {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 8px 16px;
+            font-size: 13px;
+            font-weight: 500;
+        }
+
+        /* Sections */
+        .section {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 24px;
+            margin-bottom: 24px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+        }
+
+        .section-title {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        /* Leaderboard Table */
+        .table-container {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+
+        th, td {
+            padding: 12px 16px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        th {
+            font-weight: 600;
+            color: #666;
+            text-transform: uppercase;
+            font-size: 12px;
+            letter-spacing: 0.03em;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        th:hover {
+            color: var(--ink);
+        }
+
+        th.sortable::after {
+            content: ' ↕';
+            opacity: 0.3;
+        }
+
+        th.sort-asc::after {
+            content: ' ↑';
+            opacity: 1;
+        }
+
+        th.sort-desc::after {
+            content: ' ↓';
+            opacity: 1;
+        }
+
+        tr:hover {
+            background: var(--bg-warm);
+        }
+
+        .score-cell {
+            font-weight: 600;
+        }
+
+        .score-high { color: var(--success); }
+        .score-mid { color: var(--accent); }
+        .score-low { color: var(--warn); }
+
+        /* Charts */
+        .chart-container {
+            height: 400px;
+            margin: 20px 0;
+        }
+
+        /* Drill-down Table */
+        .drill-row {
+            cursor: pointer;
+        }
+
+        .drill-row:hover {
+            background: var(--bg-warm);
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .badge-pass {
+            background: rgba(91, 140, 90, 0.1);
+            color: var(--success);
+        }
+
+        .badge-fail {
+            background: rgba(224, 122, 95, 0.1);
+            color: var(--warn);
+        }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            padding: 20px;
+        }
+
+        .modal-content {
+            background: var(--card-bg);
+            border-radius: 8px;
+            max-width: 900px;
+            width: 100%;
+            max-height: 90vh;
+            overflow: auto;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        .modal-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-body {
+            padding: 24px;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #666;
+        }
+
+        .modal-close:hover {
+            color: var(--ink);
+        }
+
+        /* Diff View */
+        .diff-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        .diff-panel {
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        .diff-header {
+            background: var(--bg-warm);
+            padding: 10px 16px;
+            font-weight: 600;
+            font-size: 13px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .diff-content {
+            padding: 16px;
+            font-family: 'SF Mono', Monaco, monospace;
+            font-size: 13px;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            word-break: break-word;
+            max-height: 400px;
+            overflow: auto;
+        }
+
+        /* Footer */
+        .footer {
+            margin-top: 60px;
+            padding-top: 24px;
+            border-top: 1px solid var(--border);
+            color: #666;
+            font-size: 13px;
+        }
+
+        .footer h3 {
+            font-size: 16px;
+            margin-bottom: 12px;
+            color: var(--ink);
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .container {
+                padding: 20px 16px;
+            }
+
+            .header h1 {
+                font-size: 28px;
+            }
+
+            .diff-container {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container" x-data="reportApp()">
+        <!-- Header -->
+        <div class="header">
+            <h1>{{ run.name }}</h1>
+            <div class="header-meta">
+                Run #{{ run.id }} • {{ run.created_at.strftime('%Y-%m-%d %H:%M') if run.created_at else 'N/A' }}
+                • Status: {{ run.status }}
+            </div>
+        </div>
+
+        <!-- Stats -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-label">Overall Accuracy</div>
+                <div class="stat-value accent" x-text="formatPercent(summary.overall_accuracy)"></div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Correct / Total</div>
+                <div class="stat-value success" x-text="summary.total_correct + ' / ' + summary.total_samples"></div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Total Cost</div>
+                <div class="stat-value" x-text="'$' + summary.total_cost_usd.toFixed(4)"></div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Avg Latency</div>
+                <div class="stat-value" x-text="formatLatency(summary.avg_latency_ms)"></div>
+            </div>
+        </div>
+
+        <!-- Model Badges -->
+        <div class="model-badges">
+            <template x-for="model in models" :key="model.model_id">
+                <span class="model-badge" x-text="model.model_id"></span>
+            </template>
+        </div>
+
+        <!-- Leaderboard -->
+        <div class="section">
+            <h2 class="section-title">Leaderboard</h2>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th class="sortable" @click="sortBy('model')">Model</th>
+                            <th class="sortable" @click="sortBy('accuracy')">Accuracy</th>
+                            <th class="sortable" @click="sortBy('correct')">Correct</th>
+                            <th class="sortable" @click="sortBy('latency')">Avg Latency</th>
+                            <th class="sortable" @click="sortBy('cost')">Total Cost</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template x-for="m in sortedModels" :key="m.model_id">
+                            <tr>
+                                <td x-text="m.model_id"></td>
+                                <td class="score-cell" :class="scoreClass(m.accuracy)" x-text="formatPercent(m.accuracy)"></td>
+                                <td x-text="m.correct + ' / ' + m.total_samples"></td>
+                                <td x-text="formatLatency(m.avg_latency_ms)"></td>
+                                <td x-text="'$' + m.total_cost_usd.toFixed(4)"></td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Charts -->
+        <div class="section">
+            <h2 class="section-title">Score Breakdown by Task</h2>
+            <div id="scoreChart" class="chart-container"></div>
+        </div>
+
+        <div class="section">
+            <h2 class="section-title">Cost vs Accuracy</h2>
+            <div id="costChart" class="chart-container"></div>
+        </div>
+
+        <div class="section">
+            <h2 class="section-title">Latency Distribution</h2>
+            <div id="latencyChart" class="chart-container"></div>
+        </div>
+
+        <!-- Drill-down Table -->
+        <div class="section">
+            <h2 class="section-title">Per-Sample Results</h2>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Task</th>
+                            <th>Sample</th>
+                            <th>Model</th>
+                            <th>Score</th>
+                            <th>Latency</th>
+                            <th>Cost</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template x-for="r in results" :key="r.task_id + '-' + r.sample_id + '-' + r.model_id">
+                            <tr class="drill-row" @click="openModal(r)">
+                                <td x-text="r.task_id"></td>
+                                <td x-text="r.sample_id"></td>
+                                <td x-text="r.model_id"></td>
+                                <td>
+                                    <span class="badge" :class="r.score >= 0.5 ? 'badge-pass' : 'badge-fail'" x-text="r.score >= 0.5 ? 'PASS' : 'FAIL'"></span>
+                                </td>
+                                <td x-text="formatLatency(r.latency_ms)"></td>
+                                <td x-text="'$' + r.cost_usd.toFixed(4)"></td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Modal -->
+        <div class="modal-overlay" x-show="modalOpen" x-transition.opacity @click.self="modalOpen = false">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>Sample Details</h3>
+                    <button class="modal-close" @click="modalOpen = false">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <template x-if="selectedResult">
+                        <div>
+                            <p><strong>Task:</strong> <span x-text="selectedResult.task_id"></span></p>
+                            <p><strong>Model:</strong> <span x-text="selectedResult.model_id"></span></p>
+                            <p><strong>Score:</strong> <span x-text="selectedResult.score.toFixed(2)"></span></p>
+                            <br>
+                            <div class="diff-container">
+                                <div class="diff-panel">
+                                    <div class="diff-header">Expected</div>
+                                    <div class="diff-content" x-text="selectedResult.expected"></div>
+                                </div>
+                                <div class="diff-panel">
+                                    <div class="diff-header">Prediction</div>
+                                    <div class="diff-content" x-text="selectedResult.prediction"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="footer">
+            <h3>Methodology</h3>
+            <p>This report was generated by autoEval, a personal-research LLM benchmarking tool.</p>
+            <p>Scores are calculated based on task-specific graders. Accuracy represents the percentage of samples scoring ≥ 0.5.</p>
+            <p>Latency measurements include network round-trip time. Costs are estimated based on provider pricing.</p>
+        </div>
+    </div>
+
+    <script>
+        // Embedded data from server
+        const CHARTS_DATA = {{ charts_json | safe }};
+        const RESULTS_DATA = {{ results_json | safe }};
+
+        function reportApp() {
+            return {
+                models: {{ models | tojson | safe }},
+                results: RESULTS_DATA,
+                summary: {{ summary | tojson | safe }},
+                sortColumn: 'accuracy',
+                sortDirection: 'desc',
+                modalOpen: false,
+                selectedResult: null,
+
+                get sortedModels() {
+                    const cols = {
+                        'model': 'model_id',
+                        'accuracy': 'accuracy',
+                        'correct': 'correct',
+                        'latency': 'avg_latency_ms',
+                        'cost': 'total_cost_usd'
+                    };
+                    const key = cols[this.sortColumn] || 'accuracy';
+                    const sorted = [...this.models].sort((a, b) => {
+                        let va = a[key], vb = b[key];
+                        if (typeof va === 'string') va = va.toLowerCase();
+                        if (typeof vb === 'string') vb = vb.toLowerCase();
+                        if (va < vb) return this.sortDirection === 'asc' ? -1 : 1;
+                        if (va > vb) return this.sortDirection === 'asc' ? 1 : -1;
+                        return 0;
+                    });
+                    return sorted;
+                },
+
+                sortBy(col) {
+                    if (this.sortColumn === col) {
+                        this.sortDirection = this.sortDirection === 'asc' ? 'desc' : 'asc';
+                    } else {
+                        this.sortColumn = col;
+                        this.sortDirection = 'desc';
+                    }
+                },
+
+                formatPercent(val) {
+                    return (val * 100).toFixed(1) + '%';
+                },
+
+                formatLatency(ms) {
+                    if (ms < 1000) return Math.round(ms) + 'ms';
+                    return (ms / 1000).toFixed(1) + 's';
+                },
+
+                scoreClass(acc) {
+                    if (acc >= 0.8) return 'score-high';
+                    if (acc >= 0.5) return 'score-mid';
+                    return 'score-low';
+                },
+
+                openModal(result) {
+                    this.selectedResult = result;
+                    this.modalOpen = true;
+                },
+
+                init() {
+                    // Render charts
+                    if (CHARTS_DATA.score_breakdown) {
+                        Plotly.newPlot('scoreChart', CHARTS_DATA.score_breakdown.data, CHARTS_DATA.score_breakdown.layout, {responsive: true});
+                    }
+                    if (CHARTS_DATA.cost_accuracy) {
+                        Plotly.newPlot('costChart', CHARTS_DATA.cost_accuracy.data, CHARTS_DATA.cost_accuracy.layout, {responsive: true});
+                    }
+                    if (CHARTS_DATA.latency_violin) {
+                        Plotly.newPlot('latencyChart', CHARTS_DATA.latency_violin.data, CHARTS_DATA.latency_violin.layout, {responsive: true});
+                    }
+                }
+            };
+        }
+    </script>
+</body>
+</html>

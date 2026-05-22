@@ -1,0 +1,16 @@
+name: coding_humaneval_mini
+task_type: coding
+grader: code_exec
+grader_config:
+  language: python
+  timeout: 10
+dataset: autoeval/datasets/humaneval_mini.jsonl
+description: |
+  10 hand-picked HumanEval-style Python problems. The model sees a function
+  signature + docstring and must write the body. We then run pytest against
+  the model's code with hidden test cases — pass@1 only counts as success if
+  every assertion passes.
+real_world: |
+  This is what every "AI pair programmer" claim hinges on. A model that
+  scores ≥80% here can reliably write small utility functions, parsers, and
+  bug fixes from a clear spec. Below ~50% means you'd rewrite most output.

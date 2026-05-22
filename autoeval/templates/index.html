@@ -1,0 +1,361 @@
+{% extends "base.html" %}
+
+{% block title %}autoEval · LLM lab notebook{% endblock %}
+
+{% block content %}
+<div class="page-header stagger">
+    <div class="lede">
+        <span class="eyebrow">№ 01 — Control Room</span>
+        <h1 class="display">Benchmark, side&#8209;by&#8209;side.</h1>
+        <p class="subtitle">Add models, pick categories, hit run. Everything streams in parallel — 4 concurrent calls per provider — then you get a typeset comparison report.</p>
+    </div>
+</div>
+
+<form action="/runs" method="post" class="stagger" id="run-form">
+    <input type="hidden" id="name" name="name" />
+
+    <!-- ============ MODELS ============ -->
+    <div class="card">
+        <div class="card-header">
+            <span class="eyebrow">Step · 01</span>
+            <h3>Choose models</h3>
+            <span class="card-sub" id="model-count-label">{{ models|length }} configured · <span id="selected-models-count">0</span> selected</span>
+        </div>
+        <div class="card-body">
+            {% if models %}
+            <div class="select-grid" id="model-grid">
+                {% for model in models %}
+                <label class="select-tile">
+                    <input type="checkbox" name="model_ids" value="{{ model.name }}" onchange="updateCounts()">
+                    <div style="flex:1">
+                        <div class="tile-title">{{ model.name }}</div>
+                        <div class="tile-sub" style="margin-top:6px;">
+                            <span class="provider-pill {{ model.provider }}">{{ model.provider }}</span>
+                            <span style="margin-left:6px; font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--ink-3); text-transform:none; letter-spacing:0;">{{ model.api_model_id }}</span>
+                        </div>
+                    </div>
+                </label>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="empty-card" style="margin-bottom: 18px;">
+                <div class="empty-title">No models configured yet.</div>
+                <div class="empty-desc">Add at least one below — pick provider, pick model, give it a name. Or do it from the Models page if you'd rather.</div>
+            </div>
+            {% endif %}
+
+            <details style="margin-top: 22px;" {% if not models %}open{% endif %}>
+                <summary style="cursor:pointer; font-family:'IBM Plex Mono', monospace; font-size:12px; letter-spacing:0.12em; text-transform:uppercase; color:var(--accent); padding: 8px 0;">
+                    + Add another model here
+                </summary>
+                <div style="margin-top: 18px; padding: 22px; background: var(--paper); border: 1px dashed var(--ink-4);">
+                    <div class="inline-form">
+                        <div class="form-group">
+                            <label>Provider</label>
+                            <select id="add-provider" onchange="onProviderChange()">
+                                <option value="">— select —</option>
+                                <option value="anthropic">Anthropic</option>
+                                <option value="openai">OpenAI</option>
+                                <option value="google">Google Gemini</option>
+                                <option value="openrouter">OpenRouter</option>
+                                <option value="ollama">Ollama (local)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Model</label>
+                            <select id="add-model-id" onchange="onModelChange()" disabled>
+                                <option value="">— pick provider first —</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Display name</label>
+                            <input type="text" id="add-name" placeholder="auto-fills" />
+                        </div>
+                        <div class="form-actions inline">
+                            <button type="button" class="btn btn-secondary" onclick="addModel()">+ Add</button>
+                        </div>
+                    </div>
+                    <div id="add-status" class="help" aria-live="polite" style="margin-top: 10px; min-height: 16px;"></div>
+                </div>
+            </details>
+        </div>
+    </div>
+
+    <!-- ============ CATEGORIES ============ -->
+    <div class="card">
+        <div class="card-header">
+            <span class="eyebrow">Step · 02</span>
+            <h3>Choose categories</h3>
+            <span class="card-sub"><span id="selected-tasks-count">0</span> task{{ '' if tasks|length == 1 else 's' }} selected</span>
+        </div>
+        <div class="card-body">
+            {% if categories %}
+            {% for category, ctasks in categories.items() %}
+            <div style="margin-bottom: 22px;">
+                <div class="section-meta">
+                    <div class="row-baseline">
+                        <span class="eyebrow" style="color:var(--ink-2);">{{ category }}</span>
+                        <span class="count">{{ ctasks|length }} task{{ '' if ctasks|length == 1 else 's' }}</span>
+                    </div>
+                    <label class="muted tiny" style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+                        <input type="checkbox" class="cat-select-all" data-category="{{ category }}" onchange="toggleCategory(this)" />
+                        select all
+                    </label>
+                </div>
+                <div class="select-grid">
+                    {% for task in ctasks %}
+                    <label class="select-tile" style="flex-direction:column; align-items:stretch;">
+                        <div style="display:flex; align-items:flex-start; gap:10px;">
+                            <input type="checkbox" name="task_ids" value="{{ task.name }}" data-category="{{ category }}" onchange="updateCounts()">
+                            <div style="flex:1">
+                                <div class="tile-title">{{ task.name }}</div>
+                                <div class="tile-sub">{{ task.task_type }} · {{ task.samples_count if task.samples_count is defined else '' }}</div>
+                            </div>
+                        </div>
+                        {% if task.description %}
+                        <div style="margin-top:10px; padding-top:10px; border-top:1px dashed var(--paper-rule); font-size:13px; color:var(--ink-2); line-height:1.5;">
+                            {{ task.description }}
+                        </div>
+                        {% endif %}
+                        {% if task.real_world %}
+                        <details style="margin-top:8px;">
+                            <summary style="cursor:pointer; font-family:'IBM Plex Mono', monospace; font-size:10.5px; letter-spacing:0.12em; text-transform:uppercase; color:var(--accent);">Why it matters →</summary>
+                            <div style="margin-top:6px; font-size:12.5px; color:var(--ink-3); line-height:1.55;">{{ task.real_world }}</div>
+                        </details>
+                        {% endif %}
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+            {% else %}
+            <div class="empty-card">
+                <div class="empty-title">No tasks defined.</div>
+                <div class="empty-desc">Builtin tasks should auto-load on first startup. Check the Tasks page if they're missing.</div>
+                <a href="/tasks" class="btn btn-secondary">Open Tasks</a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- ============ RUN BUTTON ============ -->
+    <div class="card">
+        <div class="card-body" style="display:flex; align-items:center; justify-content:space-between; gap:24px; flex-wrap:wrap;">
+            <div>
+                <div class="eyebrow" style="color:var(--ink-2);">Ready when you are.</div>
+                <div style="font-family:'Fraunces', serif; font-size: 19px; margin-top:6px;" id="ready-line">
+                    Select at least one model and one task.
+                </div>
+            </div>
+            <div style="display:flex; gap:14px; align-items:center;">
+                <div class="form-group" style="margin:0;">
+                    <label for="sample_limit" style="font-size:10px;">Sample limit</label>
+                    <input type="number" id="sample_limit" name="sample_limit" min="1" placeholder="all" style="width: 110px;">
+                </div>
+                <div class="form-group" style="margin:0;">
+                    <label for="temperature" style="font-size:10px;">Temperature</label>
+                    <input type="number" id="temperature" name="temperature" value="0.7" min="0" max="2" step="0.1" style="width: 110px;">
+                </div>
+                <button type="submit" class="btn btn-primary" id="run-btn" disabled style="padding: 14px 24px; font-size: 13px;">▶ Start Evaluation</button>
+            </div>
+        </div>
+    </div>
+</form>
+
+<!-- ============ RECENT RUNS ============ -->
+{% if runs %}
+<div class="card stagger" style="margin-top: 32px;">
+    <div class="card-header">
+        <span class="eyebrow">Ledger</span>
+        <h3>Recent runs</h3>
+        <span class="card-sub">{{ runs|length }} total</span>
+    </div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th style="width: 70px;">ID</th>
+                <th>Name</th>
+                <th style="width: 140px;">Status</th>
+                <th style="width: 180px;">Started</th>
+                <th style="width: 200px; text-align: right;">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for run in runs[:8] %}
+            <tr>
+                <td class="num muted-strong">#{{ run.id }}</td>
+                <td><strong>{{ run.name }}</strong></td>
+                <td><span class="status-badge status-{{ run.status }}">{{ run.status }}</span></td>
+                <td class="mono muted">{{ run.created_at.strftime('%Y-%m-%d · %H:%M') if run.created_at else '—' }}</td>
+                <td style="text-align: right;">
+                    <a href="/runs/{{ run.id }}" class="btn btn-sm btn-secondary">View</a>
+                    {% if run.status == 'completed' %}
+                    <a href="/runs/{{ run.id }}/report.html" class="btn btn-sm" target="_blank">Report ↗</a>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    let CATALOG = {};
+
+    async function loadCatalog() {
+        try {
+            const res = await fetch('/api/model-catalog');
+            if (res.ok) CATALOG = await res.json();
+        } catch (e) { /* no-op */ }
+    }
+
+    function onProviderChange() {
+        const p = document.getElementById('add-provider').value;
+        const ms = document.getElementById('add-model-id');
+        ms.innerHTML = '';
+        if (!p) {
+            ms.disabled = true;
+            ms.innerHTML = '<option value="">— pick provider first —</option>';
+            return;
+        }
+        const models = CATALOG[p] || [];
+        ms.disabled = false;
+        ms.innerHTML =
+            '<option value="">— select model —</option>' +
+            models.map(m => `<option value="${m}">${m}</option>`).join('') +
+            '<option value="__custom__">+ Custom model id…</option>';
+    }
+
+    function onModelChange() {
+        const ms = document.getElementById('add-model-id');
+        const ni = document.getElementById('add-name');
+        const v = ms.value;
+        if (v === '__custom__') {
+            const custom = prompt('Enter custom model id:');
+            if (custom) {
+                const opt = document.createElement('option');
+                opt.value = custom;
+                opt.textContent = custom + ' (custom)';
+                ms.insertBefore(opt, ms.querySelector('option[value="__custom__"]'));
+                ms.value = custom;
+                if (!ni.value) ni.value = custom;
+            } else { ms.value = ''; }
+            return;
+        }
+        if (v && !ni.value) ni.value = v;
+    }
+
+    async function addModel() {
+        const provider = document.getElementById('add-provider').value;
+        const apiModelId = document.getElementById('add-model-id').value;
+        const name = document.getElementById('add-name').value.trim();
+        const status = document.getElementById('add-status');
+
+        if (!provider || !apiModelId || !name || apiModelId === '__custom__') {
+            status.style.color = 'var(--accent)';
+            status.textContent = '↳ Fill in all three fields.';
+            return;
+        }
+
+        const form = new FormData();
+        form.append('provider', provider);
+        form.append('api_model_id', apiModelId);
+        form.append('name', name);
+
+        status.style.color = 'var(--ink-3)';
+        status.textContent = '↳ Saving…';
+        const res = await fetch('/models', { method: 'POST', body: form });
+        if (!res.ok) {
+            status.style.color = 'var(--accent)';
+            status.textContent = '↳ Failed (' + res.status + ').';
+            return;
+        }
+        const data = await res.json();
+        appendModelTile(data.model);
+        document.getElementById('add-model-id').value = '';
+        document.getElementById('add-name').value = '';
+        status.style.color = 'var(--green)';
+        status.textContent = '↳ Added ' + data.model.name + '. Now selectable above.';
+        updateCounts();
+    }
+
+    function appendModelTile(model) {
+        let grid = document.getElementById('model-grid');
+        if (!grid) {
+            // First model — remove the empty state and create the grid.
+            const empty = document.querySelector('.card-body .empty-card');
+            if (empty) empty.remove();
+            grid = document.createElement('div');
+            grid.id = 'model-grid';
+            grid.className = 'select-grid';
+            document.querySelector('.card-body').insertBefore(grid, document.querySelector('.card-body').firstChild);
+        }
+        const label = document.createElement('label');
+        label.className = 'select-tile';
+        label.innerHTML = `
+            <input type="checkbox" name="model_ids" value="${escapeHtml(model.name)}" onchange="updateCounts()" checked>
+            <div style="flex:1">
+                <div class="tile-title">${escapeHtml(model.name)}</div>
+                <div class="tile-sub" style="margin-top:6px;">
+                    <span class="provider-pill ${model.provider}">${model.provider}</span>
+                    <span style="margin-left:6px; font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--ink-3); text-transform:none; letter-spacing:0;">${escapeHtml(model.api_model_id)}</span>
+                </div>
+            </div>
+        `;
+        grid.appendChild(label);
+    }
+
+    function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function toggleCategory(checkbox) {
+        const cat = checkbox.dataset.category;
+        const boxes = document.querySelectorAll(`input[name="task_ids"][data-category="${cat}"]`);
+        boxes.forEach(b => { b.checked = checkbox.checked; });
+        updateCounts();
+    }
+
+    function updateCounts() {
+        const models = document.querySelectorAll('input[name="model_ids"]:checked').length;
+        const tasks = document.querySelectorAll('input[name="task_ids"]:checked').length;
+        document.getElementById('selected-models-count').textContent = models;
+        document.getElementById('selected-tasks-count').textContent = tasks;
+
+        const ready = models > 0 && tasks > 0;
+        document.getElementById('run-btn').disabled = !ready;
+        const line = document.getElementById('ready-line');
+        if (ready) {
+            const jobs = models * tasks;
+            line.innerHTML = `<strong>${models}</strong> model${models > 1 ? 's' : ''} × <strong>${tasks}</strong> task${tasks > 1 ? 's' : ''} — that's ${jobs} job${jobs > 1 ? 's' : ''}, running in parallel.`;
+        } else if (models === 0) {
+            line.textContent = 'Pick at least one model above.';
+        } else {
+            line.textContent = 'Pick at least one task.';
+        }
+
+        // Sync category-selector checkboxes.
+        document.querySelectorAll('.cat-select-all').forEach(cb => {
+            const cat = cb.dataset.category;
+            const inCat = document.querySelectorAll(`input[name="task_ids"][data-category="${cat}"]`);
+            const checked = document.querySelectorAll(`input[name="task_ids"][data-category="${cat}"]:checked`);
+            cb.checked = inCat.length > 0 && inCat.length === checked.length;
+        });
+    }
+
+    document.getElementById('run-form').addEventListener('submit', function(e) {
+        // Auto-name the run if user didn't set one.
+        const models = [...document.querySelectorAll('input[name="model_ids"]:checked')].map(x => x.value);
+        const tasks = [...document.querySelectorAll('input[name="task_ids"]:checked')].map(x => x.value);
+        const nameField = document.getElementById('name');
+        const stamp = new Date().toISOString().slice(0,16).replace('T',' ');
+        nameField.value = `${models.slice(0,2).join(' vs ')}${models.length > 2 ? ' +' + (models.length-2) : ''} · ${stamp}`;
+    });
+
+    loadCatalog();
+    updateCounts();
+</script>
+{% endblock %}

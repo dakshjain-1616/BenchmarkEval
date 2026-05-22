@@ -1,0 +1,19 @@
+name: tool_use_basic
+task_type: tool_use
+grader: tool_trace
+grader_config:
+  require_order: false
+dataset: autoeval/datasets/tool_use_mini.jsonl
+tools:
+  - calculator
+  - shell
+description: |
+  Multi-turn tool-use tasks. The model sees a prompt that REQUIRES calling
+  one or more tools (calculator, shell) to answer correctly. We grade on
+  whether the model actually invoked the required tools — not just whether
+  the final answer is right.
+real_world: |
+  This is the test for "agent-readiness". Workflows like database queries,
+  shell-based devops, file edits, and any function-calling integration only
+  work if the model reliably decides WHEN to call a tool. Models that score
+  poorly here will hallucinate answers instead of using the tools you gave them.

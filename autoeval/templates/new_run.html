@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+
+{% block title %}New Run · autoEval{% endblock %}
+
+{% block content %}
+<div class="page-header stagger">
+    <div class="lede">
+        <span class="eyebrow">№ 02 — New Run</span>
+        <h1 class="display">Compose an experiment.</h1>
+        <p class="subtitle">Choose models you want to put head-to-head, pick the tasks they should perform. Runs execute in parallel — 4 concurrent calls per provider.</p>
+    </div>
+    <div class="page-actions">
+        <a href="/" class="btn btn-secondary">← Back</a>
+    </div>
+</div>
+
+<form action="/runs" method="post" class="stagger" id="run-form">
+    <div class="card">
+        <div class="card-header">
+            <span class="eyebrow">Step · 01</span>
+            <h3>Name the experiment</h3>
+        </div>
+        <div class="card-body">
+            <div class="form-group">
+                <label for="name">Run name</label>
+                <input type="text" id="name" name="name" required
+                       placeholder="e.g. claude-sonnet vs gpt-5-mini on coding" />
+                <div class="help">A short, memorable label. Shows up in the runs ledger.</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <span class="eyebrow">Step · 02</span>
+            <h3>Pick models</h3>
+            <span class="card-sub">{{ models|length }} configured</span>
+        </div>
+        <div class="card-body">
+            {% if models %}
+            <div class="select-grid">
+                {% for model in models %}
+                <label class="select-tile">
+                    <input type="checkbox" name="model_ids" value="{{ model.name }}">
+                    <div>
+                        <div class="tile-title">{{ model.name }}</div>
+                        <div class="tile-sub">
+                            <span class="provider-pill {{ model.provider }}">{{ model.provider }}</span>
+                            <span style="margin-left:6px">{{ model.api_model_id }}</span>
+                        </div>
+                    </div>
+                </label>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="empty-card">
+                <div class="empty-title">No models configured yet.</div>
+                <div class="empty-desc">Head over to Models to add at least one — pick a provider, pick a model, give it a name. You can add as many as you want.</div>
+                <a href="/models" class="btn btn-primary">Configure Models →</a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <span class="eyebrow">Step · 03</span>
+            <h3>Pick tasks</h3>
+            <span class="card-sub">{{ tasks|length }} available</span>
+        </div>
+        <div class="card-body">
+            {% if tasks %}
+            <div class="select-grid">
+                {% for task in tasks %}
+                <label class="select-tile">
+                    <input type="checkbox" name="task_ids" value="{{ task.name }}" checked>
+                    <div>
+                        <div class="tile-title">{{ task.name }}</div>
+                        <div class="tile-sub">{{ task.task_type }}</div>
+                    </div>
+                </label>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="empty-card">
+                <div class="empty-title">No tasks defined.</div>
+                <div class="empty-desc">Builtin tasks should be auto-loaded on first start. Check the Tasks page or create your own.</div>
+                <a href="/tasks" class="btn btn-secondary">Open Tasks</a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <span class="eyebrow">Step · 04</span>
+            <h3>Parameters</h3>
+        </div>
+        <div class="card-body">
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="sample_limit">Sample limit (per task)</label>
+                    <input type="number" id="sample_limit" name="sample_limit" min="1" placeholder="All samples">
+                    <div class="help">Leave blank to run the full task. Useful when iterating.</div>
+                </div>
+                <div class="form-group">
+                    <label for="temperature">Temperature</label>
+                    <input type="number" id="temperature" name="temperature" value="0.7" min="0" max="2" step="0.1">
+                    <div class="help">0.0 for deterministic graders (code / math).</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="form-actions" style="margin-top: 28px;">
+        <button type="submit" class="btn btn-primary" {% if not models or not tasks %}disabled{% endif %}>Start Evaluation →</button>
+        <a href="/" class="btn btn-secondary">Cancel</a>
+        {% if not models %}<span class="muted tiny" style="margin-left:auto">Add at least one model first.</span>{% endif %}
+    </div>
+</form>
+{% endblock %}

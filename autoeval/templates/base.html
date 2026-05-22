@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}autoEval{% endblock %}</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+    <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+    <script src="https://unpkg.com/htmx-ext-sse@2.2.2/sse.js"></script>
+    <link rel="stylesheet" href="/static/styles.css">
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    <nav class="navbar">
+        <div class="brand">
+            <a class="brand-mark" href="/"><span class="dot"></span>auto<em>Eval</em></a>
+            <span class="brand-tag">A Personal LLM Lab Notebook</span>
+        </div>
+        <div class="nav-links">
+            <a href="/" data-nav="runs">Runs</a>
+            <a href="/runs/new" data-nav="new">New&nbsp;Run</a>
+            <a href="/models" data-nav="models">Models</a>
+            <a href="/tasks" data-nav="tasks">Tasks</a>
+        </div>
+    </nav>
+
+    <main class="main-content">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="footer">
+        autoEval <span>·</span> bench. compare. <span>·</span> all data local
+    </footer>
+
+    <script>
+        // Highlight active nav based on current path.
+        (function () {
+            const path = window.location.pathname;
+            const map = [
+                { test: p => p === '/', sel: '[data-nav="runs"]' },
+                { test: p => p.startsWith('/runs/new'), sel: '[data-nav="new"]' },
+                { test: p => p.startsWith('/runs'), sel: '[data-nav="runs"]' },
+                { test: p => p.startsWith('/models'), sel: '[data-nav="models"]' },
+                { test: p => p.startsWith('/tasks'), sel: '[data-nav="tasks"]' },
+            ];
+            const m = map.find(x => x.test(path));
+            if (m) { const el = document.querySelector(m.sel); if (el) el.classList.add('active'); }
+        })();
+    </script>
+
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>
